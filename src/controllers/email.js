@@ -1,5 +1,6 @@
 const { resmail, picklaim, spvklaim, email, ttd, role, finance, user, ops, klaim, ikk, vervendor, role_user, listmenu } = require('../models') // eslint-disable-line
 const { namaApproverArea } = require('../helpers/arc')
+const { getRoleUser, cariTtdUser } = require('../helpers/roleUser')
 const joi = require('joi')
 const { Op } = require('sequelize')
 const response = require('../helpers/response')
@@ -1268,27 +1269,18 @@ module.exports = {
               }
             }
             if (temp.length > 0) {
-              let noLevel = null
-              let arr = null
-              for (let i = 0; i < findApp.length; i++) {
-                if (findRole.name === findApp[i].jabatan) {
-                  arr = i + 1
-                  const findLevel = await role.findOne({
-                    where: {
-                      name: findApp[arr].jabatan
-                    }
-                  })
-                  if (findLevel) {
-                    noLevel = findLevel
-                  }
-                }
-              }
+              // approver berikutnya dari posisi ttd user (role utama + role tambahan yang sedang giliran)
+              const listRole = await getRoleUser(req.user)
+              const listNama = listRole.map(x => x.name)
+              const posisi = cariTtdUser(findApp, listNama)
+              const jabatanNext = posisi === -1 || findApp[posisi + 1] === undefined ? null : findApp[posisi + 1].jabatan
+              const noLevel = jabatanNext === null ? null : await role.findOne({ where: { name: jabatanNext } })
               if (noLevel === null) {
-                const posisi = findApp.findIndex(x => x.jabatan === findRole.name)
-                const jabatanNext = posisi === -1 || findApp[posisi + 1] === undefined ? null : findApp[posisi + 1].jabatan
                 return response(res, posisi === -1
-                  ? `jabatan ${findRole.name} (level ${level}) tidak ada di list approval ${no}`
-                  : `role approver berikutnya (${jabatanNext}) tidak ditemukan di master role`, { jabatan: findRole.name, listApp: findApp.map(x => x.jabatan) }, 404, false)
+                  ? `role user (${listNama.join(', ')}) tidak ada di list approval ${no}`
+                  : jabatanNext === null
+                    ? `${findApp[posisi].jabatan} adalah approver terakhir ${no}, gunakan full approve`
+                    : `role approver berikutnya (${jabatanNext}) tidak ditemukan di master role`, { jabatan: listNama, listApp: findApp.map(x => x.jabatan) }, 404, false)
               }
               if (noLevel.type === 'area') {
                 const findDataUser = await user.findAll({

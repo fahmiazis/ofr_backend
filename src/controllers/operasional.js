@@ -8,6 +8,7 @@ const uploadHelper = require('../helpers/upload')
 const multer = require('multer')
 const { pagination, filterApp, filter, filterBayar } = require('../helpers/newPagination')
 const { isJenisAllowed } = require('../helpers/configTransaksi')
+const { getRoleUser, cariTtdUser, namaRoleUser } = require('../helpers/roleUser')
 const { ownerCart, kodeFilterArc, cekPemilikArc, dataPembuat, siapkanTtdArc, cekGiliranArc, getAreaApproverArc, getNoArc, LEVEL_SPV_ARC, LEVEL_ROM_ARC, LEVEL_PISAH_ARC } = require('../helpers/arc')
 const access = [10, 11, 12, 2, 7, 8, 9, 4, 14, 24, 34, LEVEL_SPV_ARC, LEVEL_ROM_ARC]
 const taxAcc = [4, 14, 24, 34, 102]
@@ -1860,7 +1861,7 @@ module.exports = {
 
                     return response(res, 'success get ops22', { result, findSign, newOps: result, pageInfo, dataCek, depoVacant, vendorList })
                   } else {
-                    const newOps = category === 'ajuan bayar' ? filterBayar(type, result, statTrans, roleUser) : category === 'verif' ? filter(type, result, statData, roleUser, level) : filterApp(type, result, roleUser, level, dataRole, findUser)
+                    const newOps = category === 'ajuan bayar' ? filterBayar(type, result, statTrans, namaRoleUser(findUser, dataRole, roleUser)) : category === 'verif' ? filter(type, result, statData, roleUser, level) : filterApp(type, result, roleUser, level, dataRole, findUser)
                     const pageInfo = pagination('/ops/get', req.query, page, limit, countAll.length)
 
                     const transactionsFiltered = newOps.map(d => d.no_transaksi)
@@ -2090,7 +2091,7 @@ module.exports = {
 
                 return response(res, 'success get ops', { result, findDepo, newOps: result, pageInfo, dataDepo, vendorList })
               } else {
-                const newOps = category === 'ajuan bayar' ? filterBayar(type, result, statTrans, roleUser) : category === 'verif' ? filter(type, result, statData, roleUser, level) : filterApp(type, result, roleUser, level, dataRole, findUser)
+                const newOps = category === 'ajuan bayar' ? filterBayar(type, result, statTrans, namaRoleUser(findUser, dataRole, roleUser)) : category === 'verif' ? filter(type, result, statData, roleUser, level) : filterApp(type, result, roleUser, level, dataRole, findUser)
                 const pageInfo = pagination('/ops/get', req.query, page, limit, countAll.length)
 
                 const transactionsFiltered = newOps.map(d => d.no_transaksi)
@@ -3057,11 +3058,9 @@ module.exports = {
           }
         })
         if (findDepo) {
-          const findRole = await role.findOne({
-            where: {
-              level: level
-            }
-          })
+          // role utama + role tambahan (role_user), ttd yang dipakai = role yang sedang giliran
+          const listRole = await getRoleUser(req.user)
+          const findRole = listRole.length > 0 ? listRole[0] : null
           if (findRole) {
             const findTtd = await ttd.findAll({
               where: {
@@ -3069,14 +3068,8 @@ module.exports = {
               }
             })
             if (findTtd.length > 0) {
-              let hasil = 0
-              let arr = null
-              for (let i = 0; i < findTtd.length; i++) {
-                if (findRole.name === findTtd[i].jabatan) {
-                  hasil = findTtd[i].id
-                  arr = i
-                }
-              }
+              const arr = cariTtdUser(findTtd, listRole.map(x => x.name))
+              const hasil = arr === -1 ? 0 : findTtd[arr].id
               if (hasil !== 0) {
                 if (arr !== findTtd.length - 1 && (findTtd[arr + 1].status !== null || findTtd[arr + 1].status === 1 || findTtd[arr + 1].status === 0)) {
                   return response(res, 'Anda tidak memiliki akses lagi untuk mengapprove', {}, 404, false)
@@ -3522,11 +3515,9 @@ module.exports = {
             }
           })
           if (findDepo) {
-            const findRole = await role.findOne({
-              where: {
-                level: level
-              }
-            })
+            // role utama + role tambahan (role_user), ttd yang dipakai = role yang sedang giliran
+            const listRole = await getRoleUser(req.user)
+            const findRole = listRole.length > 0 ? listRole[0] : null
             if (findRole) {
               const findTtd = await ttd.findAll({
                 where: {
@@ -3534,14 +3525,9 @@ module.exports = {
                 }
               })
               if (findTtd.length > 0) {
-                let hasil = 0
-                let arr = null
-                for (let i = 0; i < findTtd.length; i++) {
-                  if (findRole.name === findTtd[i].jabatan) {
-                    hasil = findTtd[i].id
-                    arr = i
-                  }
-                }
+                const arr = cariTtdUser(findTtd, listRole.map(x => x.name))
+                const hasil = arr === -1 ? 0 : findTtd[arr].id
+                const roleTtd = arr === -1 ? findRole : listRole.find(x => x.name === findTtd[arr].jabatan)
                 if (hasil !== 0) {
                   if (arr !== findTtd.length - 1 && (findTtd[arr + 1].status !== null || findTtd[arr + 1].status === 1 || findTtd[arr + 1].status === 0)) {
                     return response(res, 'Anda tidak memiliki akses lagi untuk mereject', {}, 404, false)
@@ -3577,7 +3563,7 @@ module.exports = {
                                 isreject: results.menu === 'Revisi PIC Finance' ? null : 1,
                                 reason: results.alasan,
                                 menu_rev: results.menu,
-                                people_reject: level,
+                                people_reject: roleTtd.level,
                                 status_transaksi: 5,
                                 history: historyReject
                               }, { where: { id: listReject.map(item => item.id) } })
