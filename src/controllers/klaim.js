@@ -2,6 +2,7 @@ const { klaim, coa, finance, docuser, approve, ttd, role, document, reservoir, p
 const joi = require('joi')
 const { Op } = require('sequelize')
 const { findListCount } = require('../helpers/listQuery')
+const { getRoleUser, cariTtdUser, namaRoleUser } = require('../helpers/roleUser')
 const response = require('../helpers/response')
 const moment = require('moment')
 const uploadHelper = require('../helpers/upload')
@@ -1133,7 +1134,7 @@ module.exports = {
                       const noDis = [...set]
                       const result = hasil
                       const pageInfo = pagination('/klaim/get', req.query, page, limit, countAll.length)
-                      const newKlaim = category === 'ajuan bayar' ? filterBayar(type, result, noDis, statTrans, roleUser) : category === 'verif' ? filter(type, result, noDis, statData, roleUser) : filterApp(type, result, noDis, roleUser, dataRole, findUser)
+                      const newKlaim = category === 'ajuan bayar' ? filterBayar(type, result, noDis, statTrans, namaRoleUser(findUser, dataRole, roleUser)) : category === 'verif' ? filter(type, result, noDis, statData, roleUser) : filterApp(type, result, noDis, roleUser, dataRole, findUser)
                       return response(res, 'success get klaim1', { result, noDis, findDepo, newKlaim, pageInfo, dataSign })
                     } else {
                       const result = hasil
@@ -1257,7 +1258,7 @@ module.exports = {
                 const noDis = [...set]
                 const result = hasil
                 const pageInfo = pagination('/klaim/get', req.query, page, limit, countAll.length)
-                const newKlaim = category === 'ajuan bayar' ? filterBayar(type, result, noDis, statTrans, roleUser) : category === 'verif' ? filter(type, result, noDis, statData, roleUser) : filterApp(type, result, noDis, roleUser, dataRole, findUser)
+                const newKlaim = category === 'ajuan bayar' ? filterBayar(type, result, noDis, statTrans, namaRoleUser(findUser, dataRole, roleUser)) : category === 'verif' ? filter(type, result, noDis, statData, roleUser) : filterApp(type, result, noDis, roleUser, dataRole, findUser)
                 return response(res, 'success get klaim', { result, noDis, findDepo, newKlaim, pageInfo })
               } else {
                 const result = hasil
@@ -1424,7 +1425,7 @@ module.exports = {
                 const noDis = [...set]
                 const result = hasil.rows
                 const pageInfo = pagination('/klaim/get', req.query, page, limit, hasil.count.length)
-                const newKlaim = category === 'ajuan bayar' ? filterBayar(type, result, noDis, statTrans, roleUser) : category === 'verif' ? filter(type, result, noDis, statData, roleUser) : filterApp(type, result, noDis, roleUser, dataRole, findUser)
+                const newKlaim = category === 'ajuan bayar' ? filterBayar(type, result, noDis, statTrans, namaRoleUser(findUser, dataRole, roleUser)) : category === 'verif' ? filter(type, result, noDis, statData, roleUser) : filterApp(type, result, noDis, roleUser, dataRole, findUser)
                 return response(res, 'success get klaim', { result, noDis, findDepo, pageInfo, newKlaim })
               } else {
                 const pageInfo = pagination('/klaim/get', req.query, page, limit, hasil.count.length)
@@ -2214,11 +2215,9 @@ module.exports = {
           }
         })
         if (findDepo) {
-          const findRole = await role.findOne({
-            where: {
-              level: level
-            }
-          })
+          // role utama + role tambahan (role_user), ttd yang dipakai = role yang sedang giliran
+          const listRole = await getRoleUser(req.user)
+          const findRole = listRole.length > 0 ? listRole[0] : null
           if (findRole) {
             const findTtd = await ttd.findAll({
               where: {
@@ -2226,14 +2225,8 @@ module.exports = {
               }
             })
             if (findTtd.length > 0) {
-              let hasil = 0
-              let arr = null
-              for (let i = 0; i < findTtd.length; i++) {
-                if (findRole.name === findTtd[i].jabatan) {
-                  hasil = findTtd[i].id
-                  arr = i
-                }
-              }
+              const arr = cariTtdUser(findTtd, listRole.map(x => x.name))
+              const hasil = arr === -1 ? 0 : findTtd[arr].id
               if (hasil !== 0) {
                 if (arr !== findTtd.length - 1 && (findTtd[arr + 1].status !== null || findTtd[arr + 1].status === 1 || findTtd[arr + 1].status === 0)) {
                   return response(res, 'Anda tidak memiliki akses lagi untuk mengapprove', {}, 404, false)
@@ -2553,11 +2546,9 @@ module.exports = {
             }
           })
           if (findDepo) {
-            const findRole = await role.findOne({
-              where: {
-                level: level
-              }
-            })
+            // role utama + role tambahan (role_user), ttd yang dipakai = role yang sedang giliran
+            const listRole = await getRoleUser(req.user)
+            const findRole = listRole.length > 0 ? listRole[0] : null
             if (findRole) {
               const findTtd = await ttd.findAll({
                 where: {
@@ -2565,14 +2556,9 @@ module.exports = {
                 }
               })
               if (findTtd.length > 0) {
-                let hasil = 0
-                let arr = null
-                for (let i = 0; i < findTtd.length; i++) {
-                  if (findRole.name === findTtd[i].jabatan) {
-                    hasil = findTtd[i].id
-                    arr = i
-                  }
-                }
+                const arr = cariTtdUser(findTtd, listRole.map(x => x.name))
+                const hasil = arr === -1 ? 0 : findTtd[arr].id
+                const roleTtd = arr === -1 ? findRole : listRole.find(x => x.name === findTtd[arr].jabatan)
                 if (hasil !== 0) {
                   if (arr !== findTtd.length - 1 && (findTtd[arr + 1].status !== null || findTtd[arr + 1].status === 1 || findTtd[arr + 1].status === 0)) {
                     return response(res, 'Anda tidak memiliki akses lagi untuk mereject', {}, 404, false)
@@ -2606,7 +2592,7 @@ module.exports = {
                                   isreject: results.menu === 'Revisi PIC Finance' ? null : 1,
                                   reason: results.alasan,
                                   menu_rev: results.menu,
-                                  people_reject: level,
+                                  people_reject: roleTtd.level,
                                   status_transaksi: 5,
                                   // no_pembayaran: null,
                                   history: `${findKlaim[i].history}, reject ajuan bayar by ${name} at ${moment().format('DD/MM/YYYY h:mm:ss a')}; reason: ${results.alasan}`

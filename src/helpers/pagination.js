@@ -99,15 +99,17 @@ module.exports = {
       return newKlaim
     }
   },
+  // role boleh string (role utama) atau array (role utama + role tambahan)
   filterBayar: (type, dataAjuan, noDis, data, role) => {
+    const listRole = Array.isArray(role) ? role : [role]
+    const posisiRole = (app) => listRole.map(item => app.indexOf(app.find(({ jabatan }) => jabatan === item)))
     if (type === 'available') {
       const newKlaim = []
       for (let i = 0; i < noDis.length; i++) {
         const index = dataAjuan.indexOf(dataAjuan.find(({ no_pembayaran }) => no_pembayaran === noDis[i]))
         if ((dataAjuan[index].status_reject === 0 || dataAjuan[index].status_reject === null) && dataAjuan[index].status_transaksi === parseInt(data)) {
           const app = dataAjuan[index].appList
-          const find = app.indexOf(app.find(({ jabatan }) => jabatan === role))
-          if (app[find] !== undefined && app[find + 1].status === '1' && (app[find].status === null || app[find].status === '0')) {
+          if (posisiRole(app).find(find => app[find] !== undefined && app[find + 1].status === '1' && (app[find].status === null || app[find].status === '0')) !== undefined) {
             newKlaim.push(dataAjuan[index])
           }
         }
@@ -128,8 +130,7 @@ module.exports = {
         const index = dataAjuan.indexOf(dataAjuan.find(({ no_pembayaran }) => no_pembayaran === noDis[i]))
         if (dataAjuan[index].status_reject === 0 && dataAjuan[index].status_transaksi === parseInt(data)) {
           const app = dataAjuan[index].appList
-          const find = app.indexOf(app.find(({ jabatan }) => jabatan === role))
-          if (app[find] !== undefined && app[find + 1].status === '1' && app[find].status === '0') {
+          if (posisiRole(app).find(find => app[find] !== undefined && app[find + 1].status === '1' && app[find].status === '0') !== undefined) {
             newKlaim.push(dataAjuan[index])
           }
         }
@@ -140,8 +141,8 @@ module.exports = {
       for (let i = 0; i < noDis.length; i++) {
         const index = dataAjuan.indexOf(dataAjuan.find(({ no_pembayaran }) => no_pembayaran === noDis[i]))
         const app = dataAjuan[index].appList
-        const find = app.indexOf(app.find(({ jabatan }) => jabatan === role))
-        if (app[find] === undefined || (app[find] !== undefined && app[find].status === '1') || (app[find] !== undefined && app[find + 1].status !== '1')) {
+        // tampil bila tidak ada role user yang sedang giliran approve
+        if (posisiRole(app).every(find => app[find] === undefined || (app[find] !== undefined && app[find].status === '1') || (app[find] !== undefined && app[find + 1].status !== '1'))) {
           newKlaim.push(dataAjuan[index])
         } else if (dataAjuan[index].status_reject !== null && dataAjuan[index].status_reject !== 0) {
           newKlaim.push(dataAjuan[index])
