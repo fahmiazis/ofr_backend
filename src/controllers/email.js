@@ -1283,6 +1283,13 @@ module.exports = {
                   }
                 }
               }
+              if (noLevel === null) {
+                const posisi = findApp.findIndex(x => x.jabatan === findRole.name)
+                const jabatanNext = posisi === -1 || findApp[posisi + 1] === undefined ? null : findApp[posisi + 1].jabatan
+                return response(res, posisi === -1
+                  ? `jabatan ${findRole.name} (level ${level}) tidak ada di list approval ${no}`
+                  : `role approver berikutnya (${jabatanNext}) tidak ditemukan di master role`, { jabatan: findRole.name, listApp: findApp.map(x => x.jabatan) }, 404, false)
+              }
               if (noLevel.type === 'area') {
                 const findDataUser = await user.findAll({
                   where: {
@@ -1862,7 +1869,7 @@ module.exports = {
     }
     } catch (error) {
       console.log(`draftEmailAjuan error: ${error.message}`)
-      return response(res, error.message, {}, 500, false)
+      return response(res, error.message, { body: req.body, level: req.user.level, stack: error.stack }, 500, false)
     }
   },
   sendEmail: async (req, res) => {
