@@ -9,7 +9,11 @@ const readXlsxFile = require('read-excel-file/node')
 const multer = require('multer')
 const excel = require('exceljs')
 const vs = require('fs-extra')
-const { APP_URL } = process.env
+const {
+  APP_URL,
+  E_INVOICE_URL = 'https://e-invoice.pinusmerahabadi.co.id',
+  E_INVOICE_KEY = 'fEIoWslIEYpqtbzOdbTzq7p1C3SgHwn2gytQ3xCqFnsezSHdJxFkWjkbyuixGMkl'
+} = process.env
 const moment = require('moment')
 const axios = require('axios')
 const borderStyles = {
@@ -270,9 +274,9 @@ module.exports = {
             } else {
               const findApi = await axios({
                 method: 'post',
-                url: `http://trial.pinusmerahabadi.co.id/api/v1/invoice?serial_number=${noFaktur}`,
+                url: `${E_INVOICE_URL}/api/v1/invoice?serial_number=${noFaktur}`,
                 headers: {
-                  'x-api-key': 'fEIoWslIEYpqtbzOdbTzq7p1C3SgHwn2gytQ3xCqFnsezSHdJxFkWjkbyuixGMkl'
+                  'x-api-key': E_INVOICE_KEY
                 }
               }).then(response => { console.log(response); return (response) }).catch(err => { console.log(err); return (err) })
               if (findApi.status === 200 && findApi.data.data !== null) {
@@ -347,9 +351,9 @@ module.exports = {
           } else {
             const findApi = await axios({
               method: 'post',
-              url: `http://trial.pinusmerahabadi.co.id/api/v1/invoice?serial_number=${noFaktur}`,
+              url: `${E_INVOICE_URL}/api/v1/invoice?serial_number=${noFaktur}`,
               headers: {
-                'x-api-key': 'fEIoWslIEYpqtbzOdbTzq7p1C3SgHwn2gytQ3xCqFnsezSHdJxFkWjkbyuixGMkl'
+                'x-api-key': E_INVOICE_KEY
               }
             }).then(response => { console.log(response); return (response) }).catch(err => { console.log(err); return (err) })
             if (findApi.status === 200) {
@@ -666,9 +670,9 @@ module.exports = {
       if (type === 'no') {
         const findApi = await axios({
           method: 'post',
-          url: `http://trial.pinusmerahabadi.co.id/api/v1/invoice?serial_number=${noFaktur}`,
+          url: `${E_INVOICE_URL}/api/v1/invoice?serial_number=${noFaktur}`,
           headers: {
-            'x-api-key': 'fEIoWslIEYpqtbzOdbTzq7p1C3SgHwn2gytQ3xCqFnsezSHdJxFkWjkbyuixGMkl'
+            'x-api-key': E_INVOICE_KEY
           }
         }).then(response => { console.log('response'); return (response) }).catch(err => { console.log('err'); return (err) })
         console.log(findApi.status)
@@ -741,9 +745,9 @@ module.exports = {
       } else {
         const getInvoice = await axios({
           method: 'post',
-          url: `http://trial.pinusmerahabadi.co.id/api/v1/invoice-ranges?date_from=${time1}&date_to=${time2}`,
+          url: `${E_INVOICE_URL}/api/v1/invoice-ranges?date_from=${time1}&date_to=${time2}`,
           headers: {
-            'x-api-key': 'fEIoWslIEYpqtbzOdbTzq7p1C3SgHwn2gytQ3xCqFnsezSHdJxFkWjkbyuixGMkl'
+            'x-api-key': E_INVOICE_KEY
           }
         }).then(response => { console.log(response); return (response) }).catch(err => { console.log(err); return (err) })
         if (getInvoice.status === 200 && getInvoice.data.data.length > 0) {
