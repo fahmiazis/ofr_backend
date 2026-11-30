@@ -69,6 +69,9 @@ const configTransaksiRoute = require('./routes/configTransaksi')
 const mappingArcRoute = require('./routes/mappingArc')
 
 const authMiddleware = require('./middlewares/auth')
+const { companyScope } = require('./helpers/company')
+// endpoint list transaksi yang mengikuti filter company (header X-Company)
+const LIST_COMPANY_PATH = ['/get', '/report']
 
 app.use('/uploads', authMiddleware, express.static('assets/documents'))
 app.use('/masters', authMiddleware, express.static('assets/masters'))
@@ -103,9 +106,9 @@ app.use('/taxcode', authMiddleware, taxcodeRoute)
 app.use('/scylla', authMiddleware, scyllaRoute)
 
 // transaksi
-app.use('/klaim', authMiddleware, klaimRoute)
-app.use('/ops', authMiddleware, opsRoute)
-app.use('/ikk', authMiddleware, ikkRoute)
+app.use('/klaim', authMiddleware, companyScope(LIST_COMPANY_PATH), klaimRoute)
+app.use('/ops', authMiddleware, companyScope(LIST_COMPANY_PATH), opsRoute)
+app.use('/ikk', authMiddleware, companyScope(LIST_COMPANY_PATH), ikkRoute)
 app.use('/verven', authMiddleware, vervenRoute)
 
 // notif

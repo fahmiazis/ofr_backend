@@ -8,6 +8,7 @@ const uploadMaster = require('../helpers/uploadMaster')
 const readXlsxFile = require('read-excel-file/node')
 const multer = require('multer')
 const { LEVEL_SPV_ARC, LEVEL_ROM_ARC } = require('../helpers/arc')
+const { COMPANY_LIST, parseCompany, getCompanyReq } = require('../helpers/company')
 const excel = require('exceljs')
 const vs = require('fs-extra')
 const { APP_URL } = process.env
@@ -84,7 +85,9 @@ module.exports = {
         config_only: joi.number().valid(0, 1),
         // approver ajuan AR Central, kosong bila area tidak di-cover AR Central
         spv_arc: joi.string().allow('', null),
-        rom_arc: joi.string().allow('', null)
+        rom_arc: joi.string().allow('', null),
+        // company pemilik area
+        company: joi.string().valid(...COMPANY_LIST)
       })
       const { value: results, error } = schema.validate(req.body)
       if (error) {
@@ -98,7 +101,7 @@ module.exports = {
         if (findNameFinance) {
           return response(res, 'kode_plant finance telah terdftar', {}, 404, false)
         } else {
-          const createFinance = await finance.create(results)
+          const createFinance = await finance.create({ ...results, company: results.company || 'PMA' })
           if (createFinance) {
             return response(res, 'success create finance')
           } else {
@@ -143,7 +146,9 @@ module.exports = {
         config_only: joi.number().valid(0, 1),
         // approver ajuan AR Central, kosong bila area tidak di-cover AR Central
         spv_arc: joi.string().allow('', null),
-        rom_arc: joi.string().allow('', null)
+        rom_arc: joi.string().allow('', null),
+        // company pemilik area
+        company: joi.string().valid(...COMPANY_LIST)
       })
       const { value: results, error } = schema.validate(req.body)
       if (error) {
@@ -205,12 +210,18 @@ module.exports = {
         }
         console.log(count.length)
         if (count.length === cek.length) {
+          // kolom COMPANY (PMA / RDI) opsional di kolom ke-28, template lama tanpa kolom ini tetap bisa dipakai
+          const adaCompany = `${valid[27] || ''}`.trim().toUpperCase() === 'COMPANY'
           const cost = []
           const kode = []
+          const companySalah = []
           for (let i = 1; i < rows.length; i++) {
             const a = rows[i]
             kode.push(`${a[0]}`)
             cost.push(`kode ${a[0]}`)
+            if (adaCompany && parseCompany(a[27]) === 'all') {
+              companySalah.push(`baris ${i + 1} kode ${a[0]}: COMPANY "${a[27] === null ? '' : a[27]}" harus ${COMPANY_LIST.join(' / ')}`)
+            }
           }
           const result = []
           const dupCost = {}
@@ -228,6 +239,11 @@ module.exports = {
 
           if (result.length > 0) {
             return response(res, 'there is duplication in your file master', { result }, 404, false)
+          } else if (companySalah.length > 0) {
+            fs.unlink(dokumen, function (err) {
+              if (err) throw err
+            })
+            return response(res, 'Kolom COMPANY tidak valid', { result: companySalah }, 400, false)
           } else {
             const arr = []
             rows.shift()
@@ -274,7 +290,9 @@ module.exports = {
                 nom: dataFinance[22],
                 rbm: dataFinance[23],
                 channel: dataFinance[24],
-                ...dataArc[i]
+                ...dataArc[i],
+                // tanpa kolom COMPANY: data lama tidak diubah, data baru default PMA (dari model)
+                ...(adaCompany ? { company: parseCompany(dataFinance[27]) } : {})
               }
               if (select) {
                 const upbank = await select.update(data)
@@ -490,6 +508,8 @@ module.exports = {
   getAllFinance: async (req, res) => {
     try {
       let { limit, page, search, sort } = req.query
+      // filter company dari header X-Company / query company
+      const company = getCompanyReq(req)
       let searchValue = ''
       let sortValue = ''
       if (typeof search === 'object') {
@@ -517,6 +537,7 @@ module.exports = {
       }
       const findFinance = await finance.findAndCountAll({
         where: {
+          ...(company === 'all' ? {} : { company }),
           [Op.or]: [
             { kode_plant: { [Op.like]: `%${searchValue}%` } },
             { profit_center: { [Op.like]: `%${searchValue}%` } },
@@ -543,7 +564,8 @@ module.exports = {
             { rom: { [Op.like]: `%${searchValue}%` } },
             { bm: { [Op.like]: `%${searchValue}%` } },
             { nom: { [Op.like]: `%${searchValue}%` } },
-            { rbm: { [Op.like]: `%${searchValue}%` } }
+            { rbm: { [Op.like]: `%${searchValue}%` } },
+            { company: { [Op.like]: `%${searchValue}%` } }
           ]
         },
         order: [[sortValue, 'DESC']],
@@ -626,7 +648,7 @@ module.exports = {
         const workbook = new excel.Workbook()
         const worksheet = workbook.addWorksheet()
         const arr = []
-        const header = ['KODE PLANT', 'PROFIT/COST CENTER', 'NAMA AREA', 'REGION', 'INISIAL', 'NO REK SPENDING CARD', 'NO REK ZBA', 'NO REK BANK COLL', 'PAGU IKK', 'SISTEM AREA', 'PIC CONSOLE', 'SPV FINANCE 1', 'SPV FINANCE 2', 'ASST MGR FIN', 'MGR FIN', 'PIC TAX', 'SPV TAX', 'ASMEN TAX', 'MGR TAX', 'AOS', 'ROM', 'BM', 'NOM', 'RBM', 'CHANNEL', 'SPV ARC', 'ROM ARC']
+        const header = ['KODE PLANT', 'PROFIT/COST CENTER', 'NAMA AREA', 'REGION', 'INISIAL', 'NO REK SPENDING CARD', 'NO REK ZBA', 'NO REK BANK COLL', 'PAGU IKK', 'SISTEM AREA', 'PIC CONSOLE', 'SPV FINANCE 1', 'SPV FINANCE 2', 'ASST MGR FIN', 'MGR FIN', 'PIC TAX', 'SPV TAX', 'ASMEN TAX', 'MGR TAX', 'AOS', 'ROM', 'BM', 'NOM', 'RBM', 'CHANNEL', 'SPV ARC', 'ROM ARC', 'COMPANY']
         const key = [
           'kode_plant',
           'profit_center',
@@ -654,7 +676,8 @@ module.exports = {
           'rbm',
           'channel',
           'spv_arc',
-          'rom_arc'
+          'rom_arc',
+          'company'
         ]
         for (let i = 0; i < header.length; i++) {
           let temp = { header: header[i], key: key[i] }

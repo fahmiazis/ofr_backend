@@ -1,6 +1,7 @@
 const { ikk, glikk, docuser, approve, ttd, role, document, veriftax, faktur, finance, reservoir, kliring, kpp, taxcode } = require('../models')
 const joi = require('joi')
 const { Op } = require('sequelize')
+const { companyOfList } = require('../helpers/company')
 const response = require('../helpers/response')
 const moment = require('moment')
 const uploadHelper = require('../helpers/upload')
@@ -2649,6 +2650,11 @@ module.exports = {
         } else {
           const temp = []
           const list = results.list
+          // satu ajuan bayar hanya untuk satu company karena rekening sumbernya berbeda
+          const listCompany = await companyOfList(ikk, list)
+          if (listCompany.length > 1) {
+            return response(res, `Ajuan bayar tidak boleh menggabungkan transaksi company ${listCompany.join(' & ')}`, {}, 400, false)
+          }
           for (let i = 0; i < list.length; i++) {
             const findIkk = await ikk.findAll({
               where: {
