@@ -73,7 +73,11 @@ module.exports = (sequelize, DataTypes) => {
     channel: DataTypes.STRING,
     config_only: DataTypes.INTEGER,
     spv_arc: DataTypes.STRING,
-    rom_arc: DataTypes.STRING
+    rom_arc: DataTypes.STRING,
+    company: {
+      type: DataTypes.STRING,
+      defaultValue: 'PMA'
+    }
   }, {
     sequelize,
     modelName: 'finance'

@@ -1,6 +1,7 @@
 const { sequelize, ops, glikk, docuser, approve, ttd, role, document, veriftax, faktur, reservoir, finance, kliring, kpp, bbm, user, resmail, rekvendor, role_user } = require('../models') // eslint-disable-line
 const joi = require('joi')
 const { Op, QueryTypes } = require('sequelize')
+const { companyOfList } = require('../helpers/company')
 const { findListCount } = require('../helpers/listQuery')
 const response = require('../helpers/response')
 const moment = require('moment')
@@ -2366,6 +2367,12 @@ module.exports = {
             //   as: 'kliring'
             // },
             {
+              // company area untuk nama PT & rekening sumber di form ajuan bayar
+              model: finance,
+              as: 'finance',
+              attributes: ['id', 'kode_plant', 'company']
+            },
+            {
               model: bbm,
               as: 'bbm',
               separate: true
@@ -4261,6 +4268,11 @@ module.exports = {
         } else {
           const temp = []
           const list = results.list
+          // satu ajuan bayar hanya untuk satu company karena rekening sumbernya berbeda
+          const listCompany = await companyOfList(ops, list)
+          if (listCompany.length > 1) {
+            return response(res, `Ajuan bayar tidak boleh menggabungkan transaksi company ${listCompany.join(' & ')}`, {}, 400, false)
+          }
           // for (let i = 0; i < list.length; i++) {
           //   const findOps = await ops.findAll({
           //     where: {

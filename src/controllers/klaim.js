@@ -1,6 +1,7 @@
 const { klaim, coa, finance, docuser, approve, ttd, role, document, reservoir, picklaim, spvklaim, kliring, outlet, fakturkl, user, role_user } = require('../models') // eslint-disable-line
 const joi = require('joi')
 const { Op } = require('sequelize')
+const { companyOfList } = require('../helpers/company')
 const { findListCount } = require('../helpers/listQuery')
 const { getRoleUser, cariTtdUser, namaRoleUser } = require('../helpers/roleUser')
 const response = require('../helpers/response')
@@ -2840,6 +2841,11 @@ module.exports = {
         } else {
           const temp = []
           const list = results.list
+          // satu ajuan bayar hanya untuk satu company karena rekening sumbernya berbeda
+          const listCompany = await companyOfList(klaim, list)
+          if (listCompany.length > 1) {
+            return response(res, `Ajuan bayar tidak boleh menggabungkan transaksi company ${listCompany.join(' & ')}`, {}, 400, false)
+          }
           for (let i = 0; i < list.length; i++) {
             const findKlaim = await klaim.findAll({
               where: {

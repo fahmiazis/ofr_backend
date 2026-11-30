@@ -32,6 +32,9 @@ Object.keys(db).forEach(modelName => {
   }
 })
 
+// filter company (PMA / RDI) untuk list transaksi, lihat helpers/company.js
+require('../helpers/company').registerCompanyHooks([db.klaim, db.ops, db.ikk])
+
 db.sequelize = sequelize
 db.Sequelize = Sequelize
 
